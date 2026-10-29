@@ -1,0 +1,18 @@
+# Secrets (API keys)
+.env
+
+# Personal context notes for Claude (not part of the project)
+CLAUDE.md
+
+# Virtual environment
+.venv/
+
+# Personal bank data: never push this
+data/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Excel lock files created while a workbook is open
+~$*.xlsx
