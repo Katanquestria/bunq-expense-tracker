@@ -1,8 +1,10 @@
 # Secrets (API keys)
 .env
 
-# Personal context notes for Claude (not part of the project)
+# Personal things for Claude or developer (not part of the project)
 CLAUDE.md
+PLAN.md
+scripts
 
 # Virtual environment
 .venv/
