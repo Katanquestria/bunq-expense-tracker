@@ -14,4 +14,5 @@ CATEGORY_GROUPS = {
 
     "Income": "Not spending",
     "Transfers (people)": "Not spending",
+    "Transfers (other)": "Not spending",
 }
