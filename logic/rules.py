@@ -34,3 +34,20 @@ def load_rules(path: Path) -> list[Rule]:
             )
         )
     return rules
+
+
+def save_rules(rules: list[Rule], path: Path) -> None:
+    """Write rules to JSON in the same format load_rules reads.
+
+    Writes to a temporary file first and then swaps it in, so a crash halfway
+    can never leave a half-written rules file behind.
+    """
+    data = []
+    for rule in rules:
+        entry = {"pattern": rule.pattern, "category": rule.category}
+        if rule.direction is not None:
+            entry["direction"] = rule.direction
+        data.append(entry)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary.replace(path)

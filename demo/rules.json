@@ -1,0 +1,88 @@
+[
+  {
+    "pattern": "lidl",
+    "category": "Groceries"
+  },
+  {
+    "pattern": "rewe",
+    "category": "Groceries"
+  },
+  {
+    "pattern": "aldi",
+    "category": "Groceries"
+  },
+  {
+    "pattern": "edeka",
+    "category": "Groceries"
+  },
+  {
+    "pattern": "dm-drogerie",
+    "category": "Hygiene/Drugstore"
+  },
+  {
+    "pattern": "rossmann",
+    "category": "Hygiene/Drugstore"
+  },
+  {
+    "pattern": "mensa",
+    "category": "Eating out"
+  },
+  {
+    "pattern": "baeckerei ziegler",
+    "category": "Eating out"
+  },
+  {
+    "pattern": "burger king",
+    "category": "Eating out"
+  },
+  {
+    "pattern": "db vertrieb",
+    "category": "Transport"
+  },
+  {
+    "pattern": "mvg",
+    "category": "Transport"
+  },
+  {
+    "pattern": "hausverwaltung lindner",
+    "category": "Rent"
+  },
+  {
+    "pattern": "vodafone",
+    "category": "Phone/Internet"
+  },
+  {
+    "pattern": "netflix",
+    "category": "Subscriptions"
+  },
+  {
+    "pattern": "spotify",
+    "category": "Subscriptions"
+  },
+  {
+    "pattern": "werkstudent gehalt",
+    "category": "Income"
+  },
+  {
+    "pattern": "familie muster",
+    "direction": "in",
+    "category": "Income"
+  },
+  {
+    "pattern": "familie muster",
+    "direction": "out",
+    "category": "Transfers (people)"
+  },
+  {
+    "pattern": "jonas weber",
+    "category": "Transfers (people)"
+  },
+  {
+    "pattern": "mia schulz",
+    "category": "Transfers (people)"
+  },
+  {
+    "pattern": "studierendenwerk semesterbeitrag",
+    "category": "School/Education"
+  }
+]
