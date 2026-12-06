@@ -6,6 +6,9 @@ Turns a [bunq](https://www.bunq.com/) bank export into categorized monthly spend
 against the bank balance to the cent, and writes a clean Excel file. It runs locally, so the bank data
 never leaves the computer.
 
+**[Live demo](https://bunq-expense-tracker.onrender.com/#demo)** on synthetic sample data (free hosting:
+the first load after a quiet spell can take about a minute).
+
 ![The start page: what the tool does, in five steps](docs/hero.png)
 
 ## Why
