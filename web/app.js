@@ -830,6 +830,8 @@ function setupRun() {
   };
 
   for (const trigger of document.querySelectorAll("[data-run]")) trigger.addEventListener("click", run);
+  // A link ending in #demo opens straight into the sample results.
+  if (window.location.hash === "#demo") run(new Event("click"));
 }
 
 setupTooltip($("tooltip"));

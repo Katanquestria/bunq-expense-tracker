@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Expense Tracker</title>
-  <meta name="description" content="Turns a bunq bank export into a categorized, balance-checked spreadsheet. A Python portfolio project.">
+  <meta name="description" content="Turns a bunq bank export into a categorized, balance-checked spreadsheet.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23257de0'/%3E%3Cpath d='M9 21h4v-6H9zm5 0h4V11h-4zm5 0h4v-9h-4z' fill='white'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -26,7 +26,7 @@
 
   <main id="top">
     <section class="hero wrap">
-      <p class="eyebrow">Portfolio project · Python · FastAPI</p>
+      <p class="eyebrow">Python · FastAPI</p>
       <h1>Your bank export, sorted.<br><span class="hero-soft">Without typing a single number.</span></h1>
       <p class="lead">
         Drop in a bunq CSV export and get every transaction categorized, the total checked
@@ -65,10 +65,10 @@
           <h3>Export</h3>
           <p>Writes one row per transaction to Excel, rebuilt from the raw export on every run, so nothing drifts.</p>
         </li>
-        <li class="step step-next">
-          <span class="step-number">Next</span>
-          <h3>AI suggestions</h3>
-          <p>About a quarter of merchants appear only once, so no rule ever covers them. Next: an LLM suggests a category and you confirm it.</p>
+        <li class="step step-last">
+          <span class="step-number">5</span>
+          <h3>Measure</h3>
+          <p>Rules are scored against hand-labeled transactions they had never seen, and 52 automated tests run on every change.</p>
         </li>
       </ol>
     </section>
@@ -263,7 +263,8 @@
       <article class="card card-accent" aria-labelledby="why-title">
         <h3 class="card-title" id="why-title">Design choices</h3>
         <ul class="why-list">
-          <li><strong>Plain code for anything with one right answer.</strong> Amounts, sums and the balance check never go through an AI model.</li>
+          <li><strong>Bank data never leaves the computer.</strong> No cloud service or AI model sees it: categories come from rules you control. An LLM categorizer was considered and dropped, because it would have sent people's names to an external API.</li>
+          <li><strong>Plain code for anything with one right answer.</strong> Amounts, sums and the balance check are exact decimal arithmetic, never estimates.</li>
           <li><strong>Raw data stays raw.</strong> The bank export is never edited. Everything is recomputed from it, so no stored total can drift.</li>
           <li><strong>Unknown money is shown, not guessed.</strong> Every euro that leaves the account is counted, split into spending, transfers and "not categorized yet", so nothing hides and nothing is guessed.</li>
           <li><strong>A crash beats a wrong number.</strong> An unknown category, a malformed amount or an invalid rule stops the run instead of slipping through.</li>
