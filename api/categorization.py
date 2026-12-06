@@ -48,18 +48,32 @@ def change_from_json(data: dict) -> Change:
     return Change(category=category, keys=keys, remember=remember, pattern=pattern)
 
 
+def direction_of(keys: tuple[tuple, ...]) -> str | None:
+    """'out' if every clicked payment went out, 'in' if every one came in.
+    A rule then only catches that direction, so e.g. paying someone back can't
+    turn the money they send you into the same category."""
+    amounts = [key[1] for key in keys]
+    if amounts and all(a < 0 for a in amounts):
+        return "out"
+    if amounts and all(a > 0 for a in amounts):
+        return "in"
+    return None
+
+
 def apply_change(rules: list[Rule], overrides: dict[tuple, str], change: Change) -> tuple[list[Rule], dict[tuple, str]]:
     """Return new rules and overrides with the change applied.
 
     A remembered choice becomes a rule at the top of the list, so it wins over
-    older, more general rules (first match wins). Any older rule with the same
-    pattern is replaced, and overrides for the clicked transactions are dropped
-    so the new rule is what you see.
+    older, more general rules (first match wins). It only applies in the
+    direction of the clicked payments (see direction_of). An older rule with
+    the same pattern and direction is replaced, and overrides for the clicked
+    transactions are dropped so the new rule is what you see.
     """
     overrides = dict(overrides)
     if change.remember:
-        kept = [r for r in rules if not (r.pattern.lower() == change.pattern and r.direction is None)]
-        rules = [Rule(pattern=change.pattern, category=change.category)] + kept
+        direction = direction_of(change.keys)
+        kept = [r for r in rules if not (r.pattern.lower() == change.pattern and r.direction == direction)]
+        rules = [Rule(pattern=change.pattern, category=change.category, direction=direction)] + kept
         for key in change.keys:
             overrides.pop(key, None)
     else:

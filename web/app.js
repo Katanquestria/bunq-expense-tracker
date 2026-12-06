@@ -498,15 +498,19 @@ function updateRememberHint() {
   const checked = document.querySelector('#picker-form input[name="category"]:checked');
   const target = checked ? checked.value : "the chosen category";
   $("picker-remember-hint").textContent = remember
-    ? `Adds a rule: all ${plural(picker.merchantCount, "payment")} from this merchant, and future ones, become ${target}.`
+    ? `Adds a rule: all ${plural(picker.merchantCount, { out: "outgoing payment", in: "incoming payment" }[picker.direction] || "payment")} ${picker.direction === "out" ? "to" : "from"} this merchant, and future ones, become ${target}.`
     : `Only ${picker.keys.length === 1 ? "this transaction changes" : `these ${picker.keys.length} transactions change`}. Good for one-offs.`;
 }
 
 function openPicker({ title, transactions, rememberDefault }) {
   const report = state.report;
   const current = transactions[0].category;
-  const merchantCount = report.transactions.filter((t) => sameMerchant(t.name, transactions[0].name)).length;
-  state.picker = { title, keys: transactions.map((t) => t.key), pattern: transactions[0].name, merchantCount };
+  // Same rule as the server (direction_of): a rule only covers the direction of the clicked payments.
+  const direction = transactions.every((t) => Number(t.amount) < 0) ? "out"
+    : transactions.every((t) => Number(t.amount) > 0) ? "in" : null;
+  const inDirection = (t) => direction === null || (direction === "out") === (Number(t.amount) < 0);
+  const merchantCount = report.transactions.filter((t) => sameMerchant(t.name, transactions[0].name) && inDirection(t)).length;
+  state.picker = { title, keys: transactions.map((t) => t.key), pattern: transactions[0].name, merchantCount, direction };
 
   const total = transactions.reduce((sum, t) => sum + Number(t.amount), 0);
   $("picker-title").textContent = title;
