@@ -94,27 +94,15 @@ function renderSummary(report) {
   $("period").textContent = `${longDate.format(parseDate(report.first_date))} – ${longDate.format(parseDate(report.last_date))}`;
 
   const months = report.months.length;
-  const unknown = Number(report.uncategorized_out);
   $("tile-count").textContent = report.count.toLocaleString("en-GB");
   $("tile-count-note").textContent = `Over ${plural(months, "month")} · ${signedMoney(report.left_over)} left over`;
   $("tile-coverage").textContent = `${Math.round(report.coverage * 100)} %`;
   $("tile-coverage-note").textContent = `${report.categorized} of ${report.count} · ${plural(report.rule_count, "rule")}`;
-  $("tile-spending").textContent = euroRound.format(Number(report.spending));
-  $("tile-spending-note").textContent = unknown > 0
-    ? `+ ${euroRound.format(unknown)} not yet categorized`
-    : `${euroRound.format(Number(report.spending) / months)} per month`;
+  $("tile-spending").textContent = euroRound.format(Number(report.money_out));
+  $("tile-spending-note").textContent =
+    `${euroRound.format(Number(report.money_out) / months)} per month · ${euroRound.format(groupTotal(report.out_by_category, "Spending"))} spending`;
   $("tile-income").textContent = euroRound.format(Number(report.income));
   $("tile-income-note").textContent = `${euroRound.format(Number(report.income) / months)} per month`;
-}
-
-function uncategorizedNote(node, amount) {
-  node.hidden = !(Number(amount) > 0);
-  node.innerHTML = "";
-  if (node.hidden) return;
-  const link = el("button", "link-button", "Categorize");
-  link.type = "button";
-  link.dataset.action = "go-review";
-  node.append(`+ ${money(amount)} not yet categorized, not counted above.`, link);
 }
 
 /* ---------- Review: what still needs a category ---------- */
@@ -124,6 +112,7 @@ function renderReview(report) {
   const uncategorized = report.count - report.categorized;
   $("review-count").textContent = uncategorized > 0 ? `${plural(uncategorized, "transaction")} left` : "Done";
   $("demo-note").hidden = report.editable;
+  $("dropzone").hidden = !report.editable;
   $("review-done").hidden = groups.length > 0;
 
   const list = $("review-list");
@@ -147,8 +136,8 @@ function renderReview(report) {
 
 /* ---------- Monthly overview ---------- */
 
-function averageSpending(report) {
-  const values = report.months.map((m) => Number(m.spending));
+function averageMoneyOut(report) {
+  const values = report.months.map((m) => Number(m.money_out));
   return values.reduce((a, b) => a + b, 0) / values.length;
 }
 
@@ -158,20 +147,20 @@ function renderMonthOptions(report) {
   for (const m of [...report.months].reverse()) select.append(new Option(monthLong.format(monthDate(m.month)), m.month));
 }
 
-function renderBars(container, rows, total) {
+function renderBars(container, rows, total, { max, muted = false } = {}) {
   container.innerHTML = "";
-  const max = Math.max(...rows.map((r) => Number(r.amount)));
+  max = max || Math.max(...rows.map((r) => Number(r.amount)));
   for (const row of rows) {
     const value = Number(row.amount);
-    const bar = el("div", "hbar");
+    const bar = el("div", muted ? "hbar is-muted" : "hbar");
     bar.tabIndex = 0;
     bar.dataset.tipTitle = row.category;
-    bar.dataset.tipText = `${money(row.amount)} · ${Math.round((value / total) * 100)} % of spending`;
+    bar.dataset.tipText = `${money(row.amount)} · ${Math.round((value / total) * 100)} % of money out`;
     bar.setAttribute("aria-label", `${row.category}: ${money(row.amount)}`);
 
     const track = el("div", "hbar-track");
     const fill = el("div", "hbar-fill");
-    fill.style.width = `${(value / max) * 100}%`;
+    fill.style.width = `${Math.max(0, value / max) * 100}%`;
     track.append(fill);
     bar.append(el("span", "hbar-label", row.category), track, el("span", "hbar-value", euroRound.format(value)));
     container.append(bar);
@@ -225,22 +214,21 @@ function renderMonthOverview() {
   $("month-prev").disabled = index === 0;
   $("month-next").disabled = index === report.months.length - 1;
 
-  $("month-spending-label").textContent = `Spent in ${name}`;
-  $("month-spending").textContent = money(month.spending);
-  const average = averageSpending(report);
-  const change = average > 0 ? (Number(month.spending) - average) / average : 0;
+  $("month-spending-label").textContent = `Money out in ${name}`;
+  $("month-spending").textContent = money(month.money_out);
+  const average = averageMoneyOut(report);
+  const change = average > 0 ? (Number(month.money_out) - average) / average : 0;
   $("month-compare").textContent = Math.abs(change) < 0.05
     ? `About average (${euroRound.format(average)} per month)`
     : `${Math.round(Math.abs(change) * 100)} % ${change > 0 ? "above" : "below"} your average of ${euroRound.format(average)}`;
+  $("month-spending-only").textContent = money(groupTotal(month.out_by_category, "Spending"));
   $("month-income").textContent = money(month.income);
   renderIncomeHint(month);
   $("month-left-over").textContent = signedMoney(month.left_over);
   $("month-count").textContent = String(month.count);
 
-  const rows = month.spending_by_category;
-  $("month-categories-empty").hidden = rows.length > 0;
-  renderBars($("month-categories"), rows, Number(month.spending));
-  uncategorizedNote($("month-uncategorized"), month.uncategorized_out);
+  $("month-categories-empty").hidden = month.out_by_category.length > 0;
+  renderOutGroups($("month-categories"), month.out_by_category, Number(month.money_out));
 
   renderDayList($("month-transactions"), report.transactions.filter((t) => t.date.startsWith(month.month)));
 
@@ -295,6 +283,38 @@ async function changeCutoff(value) {
     }
   } catch (error) {
     status.textContent = `Couldn't change it: ${error.message}`;
+  }
+}
+
+const OUT_GROUPS = [
+  { group: "Spending", title: "Spending", short: "spending", muted: false },
+  { group: "Not spending", title: "Not spending (transfers)", short: "transfers", muted: true },
+  { group: UNCATEGORIZED, title: "Not categorized yet", short: "uncategorized", muted: true },
+];
+
+function groupTotal(rows, group) {
+  return rows.filter((r) => r.group === group).reduce((sum, r) => sum + Number(r.amount), 0);
+}
+
+// All money out, in three groups whose totals add up to the month's money out.
+function renderOutGroups(container, rows, total) {
+  container.innerHTML = "";
+  const max = Math.max(...rows.map((r) => Number(r.amount)));
+  for (const { group, title, muted } of OUT_GROUPS) {
+    const groupRows = rows.filter((r) => r.group === group);
+    if (groupRows.length === 0) continue;
+    const head = el("p", "out-group-head");
+    head.append(el("span", "", title), el("span", "out-group-total", money(groupTotal(rows, group))));
+    if (group === UNCATEGORIZED) {
+      const link = el("button", "link-button", "Categorize");
+      link.type = "button";
+      link.dataset.action = "go-review";
+      head.firstChild.append(" · ", link);
+    }
+    const bars = el("div", "hbars");
+    renderBars(bars, groupRows.map((r) => ({ ...r, category: group === UNCATEGORIZED ? "Uncategorized" : r.category })),
+      total, { max, muted });
+    container.append(head, bars);
   }
 }
 
@@ -368,16 +388,15 @@ function renderBalance(report, firstLoad) {
 /* ---------- Charts ---------- */
 
 function renderCategoryChart(report) {
-  renderBars($("category-chart"), report.spending_by_category, Number(report.spending));
-  uncategorizedNote($("total-uncategorized"), report.uncategorized_out);
+  renderOutGroups($("category-chart"), report.out_by_category, Number(report.money_out));
 }
 
 function renderMonthChart(report) {
   const chart = $("month-chart");
   chart.innerHTML = "";
   const rows = report.months;
-  const top = niceCeiling(Math.max(...rows.map((r) => Number(r.spending))));
-  $("month-average").textContent = `Average ${euroRound.format(averageSpending(report))} per month`;
+  const top = niceCeiling(Math.max(...rows.map((r) => Number(r.money_out))));
+  $("month-average").textContent = `Average ${euroRound.format(averageMoneyOut(report))} per month`;
 
   const grid = el("div", "columns-grid");
   for (const fraction of [0, 0.5, 1]) {
@@ -390,17 +409,19 @@ function renderMonthChart(report) {
   const columns = el("div", "columns");
   rows.forEach((row, index) => {
     const date = monthDate(row.month);
-    const unknown = Number(row.uncategorized_out);
     const column = el("button", "column");
     column.type = "button";
     column.dataset.month = row.month;
     column.dataset.tipTitle = monthLong.format(date);
-    column.dataset.tipText = `${money(row.spending)} spent${unknown > 0 ? ` · + ${money(row.uncategorized_out)} uncategorized` : ""}`;
-    column.setAttribute("aria-label", `${monthLong.format(date)}: ${money(row.spending)} spent. Open in overview.`);
+    column.dataset.tipText = `${money(row.money_out)} out · ${OUT_GROUPS
+      .filter(({ group }) => groupTotal(row.out_by_category, group) > 0)
+      .map(({ group, short }) => `${short} ${money(groupTotal(row.out_by_category, group))}`)
+      .join(" · ")}`;
+    column.setAttribute("aria-label", `${monthLong.format(date)}: ${money(row.money_out)} out. Open in overview.`);
 
     const plot = el("div", "column-plot");
     const fill = el("div", "column-fill");
-    fill.style.height = `${Math.max(0, Number(row.spending) / top) * 100}%`;
+    fill.style.height = `${Math.max(0, Number(row.money_out) / top) * 100}%`;
     plot.append(fill);
 
     const label = el("div", "column-label", monthShort.format(date));
@@ -551,6 +572,67 @@ async function savePicker() {
     $("picker-error").hidden = false;
     $("picker-save").disabled = false;
   }
+}
+
+/* ---------- Uploading a new export (My data only) ---------- */
+
+async function sendExport(file, confirmed) {
+  const response = await fetch(`/api/${state.dataset}/upload${confirmed ? "?confirm=true" : ""}`, {
+    method: "POST",
+    headers: { "Content-Type": "text/csv" },
+    body: file,
+  });
+  const data = await response.json().catch(() => ({}));
+  return { status: response.status, data };
+}
+
+async function uploadExport(file) {
+  const zone = $("dropzone");
+  const status = $("upload-status");
+  status.classList.remove("is-error");
+  status.textContent = `Reading ${file.name}…`;
+  zone.setAttribute("aria-busy", "true");
+  try {
+    let { status: code, data } = await sendExport(file, false);
+    if (code === 409) {
+      if (!window.confirm(`${data.detail}\n\nUse this file anyway?`)) {
+        status.textContent = "Kept the current file.";
+        return;
+      }
+      ({ status: code, data } = await sendExport(file, true));
+    }
+    if (code !== 200) throw new Error(data.detail || `Server answered ${code}`);
+    if (!data.saved) {
+      status.textContent = "Nothing new: this file has the same transactions you already have.";
+      return;
+    }
+    state.month = null;  // jump to the newest month
+    await refresh();
+    status.textContent = `Added ${plural(data.added, "new transaction")}, now up to ${longDate.format(parseDate(data.last_date))}.`;
+  } catch (error) {
+    status.classList.add("is-error");
+    status.textContent = error.message;
+  } finally {
+    zone.removeAttribute("aria-busy");
+    $("upload-input").value = "";
+  }
+}
+
+function setupDropzone() {
+  const zone = $("dropzone");
+  // Dropping a file anywhere else must not make the browser open it instead.
+  for (const type of ["dragover", "drop"]) window.addEventListener(type, (event) => event.preventDefault());
+  zone.addEventListener("dragover", () => zone.classList.add("is-dragging"));
+  zone.addEventListener("dragleave", () => zone.classList.remove("is-dragging"));
+  zone.addEventListener("drop", (event) => {
+    zone.classList.remove("is-dragging");
+    const file = event.dataTransfer && event.dataTransfer.files[0];
+    if (file) uploadExport(file);
+  });
+  $("upload-input").addEventListener("change", (event) => {
+    const file = event.target.files[0];
+    if (file) uploadExport(file);
+  });
 }
 
 /* ---------- Data ---------- */
@@ -748,4 +830,5 @@ function setupRun() {
 
 setupTooltip($("tooltip"));
 setupControls();
+setupDropzone();
 setupRun();

@@ -3,8 +3,10 @@
 Pure functions: no files, no web. Money stays Decimal and leaves as strings,
 so the browser only formats numbers and never adds them up.
 
-Spending counts only categorized spending. Money nobody has categorized yet is
-reported separately, so one unknown big payment can't inflate the totals.
+Totals are "money out": what left the account, split into three groups
+(Spending, Not spending, Uncategorized) that add up exactly to the total.
+A refund undoes a purchase, so money in within a Spending category is
+subtracted there. Other money in (transfers, uncategorized) is not.
 """
 
 from collections import Counter, defaultdict
@@ -17,30 +19,37 @@ from logic.transaction import Transaction
 SPENDING = "Spending"
 
 
-def is_spending(category: str) -> bool:
-    return CATEGORY_GROUPS.get(category) == SPENDING
-
-
 def total(amounts) -> Decimal:
     return sum(amounts, Decimal("0"))
-
-
-def spending(pairs) -> Decimal:
-    """Net spending: refunds reduce it."""
-    return total(-t.amount for t, c in pairs if is_spending(c))
-
-
-def uncategorized_out(pairs) -> Decimal:
-    return total(-t.amount for t, c in pairs if c == UNCATEGORIZED and t.amount < 0)
 
 
 def income(pairs) -> Decimal:
     return total(t.amount for t, c in pairs if c == "Income")
 
 
+def counts_as_out(t: Transaction, category: str) -> bool:
+    """Outgoing payments count; so do refunds (money in) in Spending categories,
+    which then reduce that category."""
+    return t.amount < 0 or CATEGORY_GROUPS.get(category) == SPENDING
+
+
 def money_out(pairs) -> Decimal:
-    """Every euro that left the account, whatever its category."""
-    return total(-t.amount for t, _ in pairs if t.amount < 0)
+    return total(-t.amount for t, c in pairs if counts_as_out(t, c))
+
+
+def out_by_category(pairs) -> list[dict]:
+    """Money out per category, largest first; adds up exactly to money_out().
+    A category can end below zero if a refund arrives in a later month."""
+    sums = defaultdict(Decimal)
+    for t, category in pairs:
+        if counts_as_out(t, category):
+            sums[category] -= t.amount
+    rows = [
+        {"category": c, "group": CATEGORY_GROUPS.get(c, UNCATEGORIZED), "amount": str(a)}
+        for c, a in sums.items()
+        if a != 0
+    ]
+    return sorted(rows, key=lambda row: Decimal(row["amount"]), reverse=True)
 
 
 def next_month(month: str) -> str:
@@ -55,16 +64,6 @@ def income_month(t: Transaction, cutoff_day: int | None) -> str:
     if cutoff_day is not None and t.date.day >= cutoff_day:
         return next_month(month)
     return month
-
-
-def spending_by_category(pairs) -> list[dict]:
-    """Net spending per category, largest first."""
-    sums = defaultdict(Decimal)
-    for t, category in pairs:
-        if is_spending(category):
-            sums[category] -= t.amount
-    rows = [{"category": c, "amount": str(a)} for c, a in sums.items() if a > 0]
-    return sorted(rows, key=lambda row: Decimal(row["amount"]), reverse=True)
 
 
 def monthly_overview(pairs, cutoff_day: int | None) -> list[dict]:
@@ -91,13 +90,12 @@ def monthly_overview(pairs, cutoff_day: int | None) -> list[dict]:
         {
             "month": month,
             "count": len(by_month[month]),
-            "spending": str(spending(by_month[month])),
-            "uncategorized_out": str(uncategorized_out(by_month[month])),
             "income": str(counted_income[month]),
             "income_arrived_early": str(arrived_early[month]),
             "income_moved_on": str(moved_on[month]),
+            "money_out": str(money_out(by_month[month])),
+            "out_by_category": out_by_category(by_month[month]),
             "left_over": str(counted_income[month] - money_out(by_month[month])),
-            "spending_by_category": spending_by_category(by_month[month]),
         }
         for month in sorted(by_month)
     ]
@@ -169,10 +167,9 @@ def build_report(
         "first_date": transactions[0].date.isoformat() if transactions else None,
         "last_date": transactions[-1].date.isoformat() if transactions else None,
         "left_over": str(total(Decimal(m["left_over"]) for m in months)),
-        "spending": str(spending(pairs)),
-        "uncategorized_out": str(uncategorized_out(pairs)),
+        "money_out": str(money_out(pairs)),
+        "out_by_category": out_by_category(pairs),
         "income": str(income(pairs)),
-        "spending_by_category": spending_by_category(pairs),
         "months": months,
         "income_cutoff_day": income_cutoff_day,
         "long_tail": long_tail(pairs, limit=8),

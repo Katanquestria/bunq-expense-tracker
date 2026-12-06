@@ -391,6 +391,12 @@ code {
 .month-setting select { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; max-width: 100%; }
 .month-setting-status { color: var(--text-3); }
 .month-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 32px; margin-top: 22px; }
+.out-group-head {
+  display: flex; justify-content: space-between; gap: 12px; margin: 14px 0 4px; padding: 0 8px;
+  font-size: 13px; font-weight: 600; color: var(--text-2);
+}
+.out-groups > .out-group-head:first-child { margin-top: 0; }
+.out-group-total { font-variant-numeric: tabular-nums; }
 .sub-title { margin: 0 0 12px; font-size: 13px; font-weight: 600; color: var(--text-3); letter-spacing: 0.05em; text-transform: uppercase; }
 .card-hint { font-size: 13px; color: var(--text-3); margin: -8px 0 14px; }
 
@@ -433,6 +439,20 @@ button.column { padding: 0; border: 0; background: transparent; color: inherit; 
   display: flex; gap: 10px; align-items: flex-start; margin: -2px 0 14px; padding: 10px 14px;
   border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text-2); font-size: 14px;
 }
+.dropzone {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; margin: 8px 0 16px; padding: 14px 16px;
+  border: 1.5px dashed var(--border); border-radius: var(--radius-sm); color: var(--text-2); font-size: 14px;
+  cursor: pointer; transition: border-color 0.15s, background 0.15s;
+}
+.dropzone:hover, .dropzone:focus-within { border-color: var(--text-3); }
+.dropzone.is-dragging { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone[aria-busy="true"] { opacity: 0.6; pointer-events: none; }
+.dropzone .icon { flex: none; color: var(--accent); }
+.dropzone-text { flex: 1 1 280px; }
+.dropzone-text strong { color: var(--text); }
+.dropzone-hint { display: block; margin-top: 2px; font-size: 13px; color: var(--text-3); }
+.dropzone-status { font-weight: 600; color: var(--text); }
+.dropzone-status.is-error { color: var(--critical-text); }
 .demo-note .icon { margin-top: 2px; color: var(--accent); }
 .review-list { list-style: none; margin: 0; padding: 0; }
 .review-row {
@@ -445,8 +465,6 @@ button.column { padding: 0; border: 0; background: transparent; color: inherit; 
 .review-amount { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
 .review-row .button { min-height: 36px; padding: 0 14px; font-size: 14px; }
 .review-done { display: flex; gap: 10px; align-items: center; padding: 12px 0 4px; color: var(--good-text); font-weight: 600; }
-.uncategorized-note { margin-top: 12px; font-size: 13.5px; color: var(--text-2); }
-.uncategorized-note .link-button { margin-left: 4px; }
 .link-button { padding: 0; border: 0; background: none; font: inherit; color: var(--accent); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
 /* Category pills are buttons: click to change */

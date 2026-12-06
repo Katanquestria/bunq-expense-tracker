@@ -10,14 +10,16 @@ Two datasets:
   data/overrides.csv. data/ is gitignored, so it never ends up online.
 """
 
+import csv
 import json
 import shutil
 import tempfile
 from dataclasses import dataclass
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -33,6 +35,7 @@ from logic.rules import Rule, load_rules, save_rules
 from logic.transaction import Transaction
 
 ROOT = Path(__file__).resolve().parent.parent
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # a year of bunq transactions is well under 1 MB
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -145,6 +148,48 @@ def save_change(files: DatasetFiles, dataset: Dataset, change: Change) -> None:
         save_labels(overrides, files.overrides)
 
 
+def read_export_bytes(content: bytes) -> list[Transaction]:
+    """Read an uploaded file with the same reader as the files on disk.
+    Anything it can't read isn't a bunq export."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "upload.csv"
+        path.write_bytes(content)
+        try:
+            transactions = read_bunq_csv(path)
+        except (KeyError, ValueError, TypeError, AttributeError, ArithmeticError, csv.Error):
+            transactions = []
+    if not transactions:
+        raise HTTPException(status_code=400, detail="That doesn't look like a bunq CSV export.")
+    return transactions
+
+
+def date_range(transactions: list[Transaction]) -> tuple[date, date]:
+    dates = [t.date for t in transactions]
+    return min(dates), max(dates)
+
+
+def shorter_range_warning(current: list[Transaction], new: list[Transaction]) -> str | None:
+    """Only the newest export is shown, so a file covering less time would hide months."""
+    old_first, old_last = date_range(current)
+    new_first, new_last = date_range(new)
+    if new_first <= old_first and new_last >= old_last:
+        return None
+    return (
+        f"This file covers {new_first:%d.%m.%Y} – {new_last:%d.%m.%Y}, but the current one covers "
+        f"{old_first:%d.%m.%Y} – {old_last:%d.%m.%Y}. Only the newest file is shown, "
+        "so transactions outside the new range would disappear from the page."
+    )
+
+
+def save_export(content: bytes, folder: Path, now: datetime) -> Path:
+    """Name it the way bunq does (timestamp first), so it sorts as the newest."""
+    path = folder / f"{now:%Y-%m-%d_%H-%M-%S}_bunq-upload.csv"
+    temporary = path.with_suffix(".tmp")
+    temporary.write_bytes(content)
+    temporary.replace(path)
+    return path
+
+
 def parse_typed_balance(text: str) -> Decimal:
     """Accept what a person types: '1.234,56', '1234,56', with or without € and spaces."""
     cleaned = text.replace("€", "").replace(" ", "").strip()
@@ -213,6 +258,29 @@ def create_app(datasets: dict[str, DatasetFiles], web_dir: Path) -> FastAPI:
             raise HTTPException(status_code=403, detail="This dataset is read-only")
         save_settings(body, files.settings)
         return {"saved": True}
+
+    @app.post("/api/{dataset_id}/upload")
+    async def upload_export(dataset_id: str, request: Request, confirm: bool = False) -> dict:
+        """The raw CSV is the request body. Returns 409 with an explanation if the
+        file covers less time than the current one, unless confirm=true."""
+        files = files_for(dataset_id)
+        if files.overrides is None:
+            raise HTTPException(status_code=403, detail="This dataset is read-only")
+        content = await request.body()
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="That file is too big for a bunq export.")
+        new = read_export_bytes(content)
+        current = load_dataset(files).transactions
+        new_keys = set(transaction_keys(new)) - set(transaction_keys(current))
+        first, last = date_range(new)
+        summary = {"count": len(new), "added": len(new_keys), "first_date": first.isoformat(), "last_date": last.isoformat()}
+        if not new_keys and len(new) == len(current):
+            return summary | {"saved": False}
+        warning = shorter_range_warning(current, new)
+        if warning and not confirm:
+            raise HTTPException(status_code=409, detail=warning)
+        save_export(content, files.exports, datetime.now())
+        return summary | {"saved": True}
 
     @app.post("/api/{dataset_id}/balance-check")
     def balance_check(dataset_id: str, body: BalanceCheck) -> dict:
