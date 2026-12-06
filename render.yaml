@@ -1,0 +1,10 @@
+# Render blueprint: in the Render dashboard choose New > Blueprint and pick this repo.
+# The deployed site only has the synthetic sample data; data/ is never in the repo.
+services:
+  - type: web
+    name: bunq-expense-tracker
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/datasets

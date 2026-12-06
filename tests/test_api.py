@@ -41,6 +41,31 @@ def test_sample_report_adds_up(client):
     assert is_consistent(rep)
 
 
+def test_without_a_data_folder_only_the_read_only_sample_exists(tmp_path):
+    """What a deployed site looks like: the repo has no data/, so "mine" must
+    vanish and nothing can be saved or uploaded."""
+    from fastapi.testclient import TestClient
+
+    from api.main import DatasetFiles, create_app
+    from tests.conftest import DEMO, ROOT
+
+    missing = tmp_path / "data"
+    app = create_app(
+        {
+            "sample": DatasetFiles("Sample account", DEMO, DEMO / "rules.json", balance=DEMO / "sample_balance.txt"),
+            "mine": DatasetFiles("My account", missing / "raw", missing / "rules.json",
+                                 overrides=missing / "overrides.csv", settings=missing / "settings.json"),
+        },
+        ROOT / "web",
+    )
+    deployed = TestClient(app)
+    assert deployed.get("/api/datasets").json() == [{"id": "sample", "title": "Sample account", "editable": False}]
+    assert deployed.post("/api/mine/report", json={}).status_code == 404
+    assert deployed.post("/api/mine/upload", content=SAMPLE_EXPORT.read_bytes()).status_code == 404
+    assert deployed.post("/api/sample/upload", content=SAMPLE_EXPORT.read_bytes()).status_code == 403
+    assert not missing.exists()
+
+
 def test_unknown_dataset_is_404(client):
     assert client.post("/api/nope/report", json={}).status_code == 404
 

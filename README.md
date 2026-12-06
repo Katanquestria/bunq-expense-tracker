@@ -109,7 +109,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-52 tests cover reading the export, transaction keys, the balance check, rules, the evaluation metrics,
+53 tests cover reading the export, transaction keys, the balance check, rules, the evaluation metrics,
 the money-out and refund logic, the income cut-off, categorizing, and every API endpoint including
 uploads. They run only on the synthetic sample and small hand-made examples, and GitHub Actions runs them
 on every push. The suite itself was checked by deliberately breaking the code in ten places and
