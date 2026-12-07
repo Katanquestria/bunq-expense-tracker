@@ -79,7 +79,7 @@ The evaluation scripts run on private data, so they aren't in this repository; t
 
 ## Tech
 
-Python 3.11 · FastAPI · openpyxl · plain HTML, CSS and JavaScript (no framework, no build step,
+Python 3.11+ · FastAPI · openpyxl · plain HTML, CSS and JavaScript (no framework, no build step,
 hand-built charts with light and dark mode) · pytest · GitHub Actions
 
 ## Run it
